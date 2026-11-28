@@ -6,8 +6,8 @@ data:
     image_size: 256
     channels: 3
     num_workers: 0
-    data_dir: "../data/kf_2d_re1000_256_40seed.npy"
-    sample_data_dir: "../data/kmflow_lowres_u32.npz"
+    data_dir: "../../data/kf_2d_re1000_256_40seed.npy"
+    sample_data_dir: "../../data/kmflow_lowres_u32.npz"
     stat_path: "./pretrained_weights/km256_stats.npz"
     data_kw: 'u3232_nearest'
     smoothing: False

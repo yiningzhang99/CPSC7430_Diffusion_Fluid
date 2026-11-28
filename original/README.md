@@ -15,7 +15,7 @@ Original code: [BaratiLab/Diffusion-based-Fluid-Super-resolution](https://github
 **Where the code changes are**
 
 - Commit 1 imports the original code unchanged.
-- [Commit 2](../../commit/b2a57cf0036dd806c61fb79e582a0e7731558dcd) contains every change needed to run it, so its diff shows exactly what was modified.
+- [Commit 2](https://github.com/yiningzhang99/CPSC7430_Diffusion_Fluid/commit/b2a57cf0036dd806c61fb79e582a0e7731558dcd) contains every change needed to run it, so its diff shows exactly what was modified.
 - [REPRO_LOG.md](REPRO_LOG.md) records each problem, its cause and its fix, with the commands used.
 
 ## Findings about the original code
@@ -72,15 +72,15 @@ pip install torch==1.7.1+cu101 torchvision==0.8.2+cu101 -f https://download.pyto
 pip install -r requirements.txt
 ```
 
-Data goes in `data/`; it is not in git. It needs:
+Run everything below from this `original/` folder. Data goes in the repository-level `data/` folder (`../data`); it is not in git. It needs:
 
 - the high-res data `kf_2d_re1000_256_40seed.npy` ([figshare](https://figshare.com/ndownloader/files/39181919));
 - the authors' pretrained weights ([baseline](https://figshare.com/ndownloader/files/40320733), [conditional](https://figshare.com/ndownloader/files/39184073)), placed in `Diffusion-based-Fluid-Super-resolution/pretrained_weights/`.
 
 ```bash
-python scripts/make_lowres_input.py data/kf_2d_re1000_256_40seed.npy data/kmflow_lowres_u32.npz --factor 8
-python scripts/downsample_kf.py data/kf_2d_re1000_256_40seed.npy data/kf_2d_re1000_64_40seed.npy --factor 4
-python scripts/make_lowres_input.py data/kf_2d_re1000_64_40seed.npy data/kmflow_lowres_u16_from64.npz --factor 4 --down avg
+python scripts/make_lowres_input.py ../data/kf_2d_re1000_256_40seed.npy ../data/kmflow_lowres_u32.npz --factor 8
+python scripts/downsample_kf.py ../data/kf_2d_re1000_256_40seed.npy ../data/kf_2d_re1000_64_40seed.npy --factor 4
+python scripts/make_lowres_input.py ../data/kf_2d_re1000_64_40seed.npy ../data/kmflow_lowres_u16_from64.npz --factor 4 --down avg
 
 cd Diffusion-based-Fluid-Super-resolution
 python main.py --config kmflow_re1000_rs256_sparse_recons_local.yml --t 240 --r 30 --max_batches 1     # 256, pretrained

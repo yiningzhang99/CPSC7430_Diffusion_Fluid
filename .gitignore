@@ -3,7 +3,7 @@ data/
 experiments/
 runs/
 *.pth
-Diffusion-based-Fluid-Super-resolution/train_ddpm/km64_stats.npz
-Diffusion-based-Fluid-Super-resolution/train_ddpm/*.log
+original/Diffusion-based-Fluid-Super-resolution/train_ddpm/km64_stats.npz
+original/Diffusion-based-Fluid-Super-resolution/train_ddpm/*.log
 __pycache__/
 *.pyc

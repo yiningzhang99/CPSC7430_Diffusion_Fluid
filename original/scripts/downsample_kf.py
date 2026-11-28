@@ -1,7 +1,7 @@
 """Downsample the Kolmogorov flow dataset (kf_2d_re1000_256_40seed.npy) by average pooling.
 
 Usage:
-    python scripts/downsample_kf.py data/kf_2d_re1000_256_40seed.npy data/kf_2d_re1000_64_40seed.npy --factor 4
+    python scripts/downsample_kf.py ../data/kf_2d_re1000_256_40seed.npy ../data/kf_2d_re1000_64_40seed.npy --factor 4
 
 Average pooling (rather than taking every 4th pixel) avoids aliasing of the small vortices.
 The input is read with memory mapping and processed one slice of the first axis at a time,

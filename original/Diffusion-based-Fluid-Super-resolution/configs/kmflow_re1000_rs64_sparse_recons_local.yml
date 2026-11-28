@@ -8,8 +8,8 @@ data:
     image_size: 64                                          # [local] 256 -> 64
     channels: 3
     num_workers: 0                                          # [local] Windows
-    data_dir: "../data/kf_2d_re1000_64_40seed.npy"          # [local] avg-pooled 64x64 ground truth
-    sample_data_dir: "../data/kmflow_lowres_u16_from64.npz" # [local] 64 -avg-> 16 -nearest-> 64
+    data_dir: "../../data/kf_2d_re1000_64_40seed.npy"          # [local] avg-pooled 64x64 ground truth
+    sample_data_dir: "../../data/kmflow_lowres_u16_from64.npz" # [local] 64 -avg-> 16 -nearest-> 64
     stat_path: "./pretrained_weights/km256_stats.npz"       # (unused by the runner)
     data_kw: 'u1616_nearest'                                # [local]
     smoothing: False

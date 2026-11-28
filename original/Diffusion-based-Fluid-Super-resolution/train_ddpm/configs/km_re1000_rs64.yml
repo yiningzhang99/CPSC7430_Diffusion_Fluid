@@ -2,7 +2,7 @@
 # Changes vs. the 256 config are marked with "# [local]".
 data:
     dataset: "kolmogorov flow"
-    data_dir: "../../data/kf_2d_re1000_64_40seed.npy"   # [local] 4x avg-pooled data (downsample_kf.py)
+    data_dir: "../../../data/kf_2d_re1000_64_40seed.npy"   # [local] 4x avg-pooled data (downsample_kf.py)
     stat_path: "./km64_stats.npz"                       # [local] new file; computed from train split on first run
     image_size: 64                                      # [local] 256 -> 64
     channels: 3

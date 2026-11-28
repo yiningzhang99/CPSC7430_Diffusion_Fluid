@@ -8,20 +8,23 @@ Machine: Windows 11, RTX 2060 Max-Q (6 GB, sm_75), driver 555.97, 23 GB RAM.
 
 ## Layout
 
+All commands in this log are run from `original/`; the data folder is the repository-level `data/` (`../data`).
+
 ```
-./
+<repo root>/
 ├── data/                                  # not in git (see README for download); generated files marked [new]
 │   ├── kf_2d_re1000_256_40seed.npy        # original HR data, (40 seeds, 320 frames, 256, 256) float32, 3.35 GB
 │   ├── kf_2d_re1000_64_40seed.npy         # [new] 4x avg-pooled, (40, 320, 64, 64)
 │   ├── kmflow_lowres_u32.npz              # [new] 256 -> 32 (subsample) -> 256 (nearest), test seeds only
 │   └── kmflow_lowres_u16_from64.npz       # [new] 64 -> 16 (avg pool) -> 64 (nearest), test seeds only
-├── scripts/
-│   ├── downsample_kf.py                   # 256 -> 64 avg pooling
-│   ├── make_lowres_input.py               # builds SDEdit input .npz in the runner's format
-│   ├── sample_uncond.py                   # unconditional DDIM sampling sanity check
-│   └── compare_recons.py                  # SDEdit vs nearest vs bicubic metrics + figures
-├── results/                               # figures, metrics, training log
-└── Diffusion-based-Fluid-Super-resolution/   # original repo (modified, see below)
+└── original/
+    ├── scripts/
+    │   ├── downsample_kf.py               # 256 -> 64 avg pooling
+    │   ├── make_lowres_input.py           # builds SDEdit input .npz in the runner's format
+    │   ├── sample_uncond.py               # unconditional DDIM sampling sanity check
+    │   └── compare_recons.py              # SDEdit vs nearest vs bicubic metrics + figures
+    ├── results/                           # figures, metrics, training log
+    └── Diffusion-based-Fluid-Super-resolution/   # original repo (modified, see below)
 ```
 
 ---
@@ -112,7 +115,7 @@ Visually the vortex structure and filaments are recovered from the blocky input 
 ## Step 3: downsample to 64x64
 
 ```bash
-python scripts/downsample_kf.py data/kf_2d_re1000_256_40seed.npy data/kf_2d_re1000_64_40seed.npy --factor 4
+python scripts/downsample_kf.py ../data/kf_2d_re1000_256_40seed.npy ../data/kf_2d_re1000_64_40seed.npy --factor 4
 ```
 Output (40, 320, 64, 64) float32, ~10 s.
 Checked against a direct 4x4 mean. **The std drops from 4.785 to 4.681** (averaging removes small-scale
@@ -194,7 +197,7 @@ negative), while the real data has zero mean in every frame (periodic domain). T
 python scripts/sample_uncond.py --lib Diffusion-based-Fluid-Super-resolution \
   --config configs/kmflow_re1000_rs64_sparse_recons_local.yml \
   --ckpt train_ddpm/experiments/km64_baseline/logs/km64_baseline/ckpt.pth \
-  --data data/kf_2d_re1000_64_40seed.npy --n 8 --steps 100 --out results/samples_uncond_ema.png
+  --data ../data/kf_2d_re1000_64_40seed.npy --n 8 --steps 100 --out results/samples_uncond_ema.png
 ```
 
 ---
@@ -202,7 +205,7 @@ python scripts/sample_uncond.py --lib Diffusion-based-Fluid-Super-resolution \
 ## Step 5: 64 -> 16 -> 64 reconstruction test
 
 ```bash
-python scripts/make_lowres_input.py data/kf_2d_re1000_64_40seed.npy data/kmflow_lowres_u16_from64.npz --factor 4 --down avg
+python scripts/make_lowres_input.py ../data/kf_2d_re1000_64_40seed.npy ../data/kmflow_lowres_u16_from64.npz --factor 4 --down avg
 cd Diffusion-based-Fluid-Super-resolution
 python main.py --config kmflow_re1000_rs64_sparse_recons_local.yml --t 240 --r 30 --max_batches 5
 python ../scripts/compare_recons.py experiments/kmflow_re1000_rs64_local/recons_u1616_nearest_t240_r30_lam0.0 --factor 4
