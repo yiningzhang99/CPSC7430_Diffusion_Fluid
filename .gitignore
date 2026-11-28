@@ -1,5 +1,5 @@
 # data and generated artifacts
-data/
+/data/
 experiments/
 runs/
 *.pth
@@ -7,3 +7,4 @@ original/Diffusion-based-Fluid-Super-resolution/train_ddpm/km64_stats.npz
 original/Diffusion-based-Fluid-Super-resolution/train_ddpm/*.log
 __pycache__/
 *.pyc
+*.egg-info/
