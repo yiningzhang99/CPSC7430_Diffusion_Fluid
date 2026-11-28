@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cpsc7430-diffusion-fluid"
+version = "0.1.0"
+description = "Re-implementation of a physics-informed diffusion model for flow field reconstruction (CPSC 7430 final project)"
+readme = "README.md"
+requires-python = ">=3.8"
+license = {text = "MIT"}
+dependencies = ["numpy", "matplotlib", "pyyaml", "tqdm"]
+
+[project.optional-dependencies]
+# pidm/ needs PyTorch 2.x; install it first from https://pytorch.org (CUDA build matching your GPU).
+dev = ["pytest", "jupyterlab", "ipykernel"]
+
+[tool.setuptools]
+packages = ["pidm", "shared"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

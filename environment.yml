@@ -1,0 +1,18 @@
+# Environment for pidm/ and shared/ (the PyTorch 1.7 environment for original/ is described in original/README.md).
+#   conda env create -f environment.yml && conda activate pidm2
+#   pip install -e .
+name: pidm2
+channels: [conda-forge]
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu121
+      - torch==2.5.1
+      - numpy<2.2
+      - matplotlib
+      - pyyaml
+      - tqdm
+      - pytest
+      - jupyterlab
+      - ipykernel
