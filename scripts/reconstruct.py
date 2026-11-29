@@ -37,6 +37,8 @@ Whole process, step by step (the file doing the work is in brackets):
          x0_hat = (x_t - sqrt(1 - a_t) * eps) / sqrt(a_t)
          x_next = sqrt(a_next) * x0_hat + sqrt(1 - a_next) * eps
       e) PHYSICS CORRECTION: x_next = x_next - lam * c (move against the gradient, paper Eq. 9)
+      f) optional, our improvement B (--mc): MEASUREMENT CONSISTENCY        [pidm/measurement.py]
+         correct x0_hat so that its low-res version equals the input again
     Optionally repeat steps 4-5 K times, feeding the output back in (paper Algorithm 2).
 
  6. SCALE BACK AND SCORE                                                  [shared/metrics.py]
@@ -59,7 +61,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 
-from pidm import guidance, sampling  # noqa: E402
+from pidm import guidance, measurement, sampling  # noqa: E402
 from pidm.data import Normalizer  # noqa: E402
 from pidm.diffusion import Diffusion  # noqa: E402
 from pidm.train import load_trained_model  # noqa: E402
@@ -84,6 +86,10 @@ def parse_args():
                         "learned: condition only; none: no physics; x0: learned + gradient step on x0_hat")
     p.add_argument("--lam", type=float, default=1.0, help="step size of the gradient term")
     p.add_argument("--cfg-w", type=float, default=0.0, help="classifier-free guidance weight w")
+    p.add_argument("--mc", type=float, default=0.0,
+                   help="measurement consistency strength (improvement B, pidm/measurement.py); 0 = off, 1 = full")
+    p.add_argument("--mc-stop", type=int, default=0,
+                   help="no measurement consistency in the last steps (t < mc-stop), to let the model smooth")
     p.add_argument("--batch-scale", type=float, default=32.0,
                    help="divide the residual gradient by this (authors' training batch size, see pidm/physics.py)")
     p.add_argument("--t0", type=int, default=320)
@@ -133,7 +139,7 @@ def main():
     truth = data.windows(test, idx).astype(np.float64)                  # (N, 3, n, n)
     res = truth.shape[-1]
     out = Path(a.out or ROOT / "results" /
-               f"recons{res}_{a.task}_{model_name}_{a.guidance}_t{a.t0}_s{a.steps}_k{a.outer}")
+               f"recons{res}_{a.task}_{a.down}_{model_name}_{a.guidance}_mc{a.mc:g}-{a.mc_stop}_t{a.t0}_s{a.steps}_k{a.outer}")
     out.mkdir(parents=True, exist_ok=True)
 
     low = operators.subsample(truth, f) if a.down == "subsample" else operators.avg_pool(truth, f)
@@ -149,12 +155,18 @@ def main():
         predict = sampling.model_eps(model)          # a conditional model without c = its unconditional mode
     else:
         predict = guidance.cfg_eps(model, cond, w=a.cfg_w)
-    post = {"authors": guidance.residual_descent(cond, a.lam),
-            "x0": guidance.x0_residual_descent(diffusion, cond, a.lam)}.get(a.guidance)
+    physics_step = {"authors": guidance.residual_descent(cond, a.lam),
+                    "x0": guidance.x0_residual_descent(diffusion, cond, a.lam)}.get(a.guidance)
+    obs = measurement.Observation(a.down, f)
 
     recon, t_start = [], time.time()
     for s in range(0, len(idx), a.batch):
-        x_guide = torch.from_numpy(normalizer.normalize(lifted[s:s + a.batch])).float().to(device)
+        to_gpu = lambda arr: torch.from_numpy(normalizer.normalize(arr[s:s + a.batch])).float().to(device)  # noqa: E731
+        x_guide = to_gpu(lifted)
+        steps = [physics_step] if physics_step else []
+        if a.mc:
+            steps.append(measurement.measurement_consistency(diffusion, obs, to_gpu(low), a.mc, a.mc_stop))
+        post = guidance.chain(*steps) if steps else None
         x = sampling.reconstruct(diffusion, x_guide, predict, t0=a.t0, n_steps=a.steps, n_outer=a.outer,
                                  post_step=post, noise_level=a.noise_level)
         recon.append(normalizer.denormalize(x.double().cpu().numpy()))

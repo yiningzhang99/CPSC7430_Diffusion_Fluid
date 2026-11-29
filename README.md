@@ -12,8 +12,9 @@ fluid equation (Navier–Stokes) can steer the result toward physically consiste
 > **Status (work in progress).**
 > - Done: running the authors' code ([`original/`](original/README.md)). Our model, sampler and
 >   physics guidance in `pidm/` load the authors' trained weights and give the same results as their code.
-> - Training code done; our own 64×64 models are being trained.
-> - Next: the measurement-consistency improvement and the notebooks.
+> - Our own 64×64 models are trained (about 1.5 h each on a laptop GPU) and reconstruct well.
+> - Measurement consistency (our improvement B) makes diffusion beat bicubic in L2.
+> - Next: the notebooks.
 
 ## How it works
 
@@ -81,8 +82,21 @@ weights work unchanged. Our tests confirm that we get the same outputs as their 
 |---|---|---|
 | EMA with warm-up | Without it, the averaged weights of a short training run are still close to random | done |
 | Physics guidance on the clean estimate `x0_hat` instead of the noisy `x_t` | The residual means little on a noisy field | implemented, experiment next |
-| Measurement consistency: keep the reconstruction close to the input | Physics guidance alone does not lower the L2 error (paper Table 3) | planned |
+| Measurement consistency: keep the reconstruction close to the input (`pidm/measurement.py`, `--mc`) | Physics guidance alone does not lower the L2 error (paper Table 3) | done: diffusion now beats bicubic in L2 (below) |
 | Low-res → high-res bridge instead of noise → data | Start from the input itself | stretch goal |
+
+**First results with our own 64×64 model** (4× super-resolution, 64 → 16 → 64, 40 test windows,
+conditional model, t0 = 320). L2: lower is better. Equation loss: the true field scores 3.0.
+
+| Method | L2 (every 4th point kept) | eq. loss | L2 (4×4 blocks averaged) | eq. loss |
+|---|---|---|---|---|
+| bicubic | 3.38 | 10.7 | 1.84 | 1.54 |
+| diffusion, paper's guidance | 3.49 | 1.10 | 2.20 | 0.63 |
+| + measurement consistency | **2.65** | 9.06 | **1.72** | 1.40 |
+
+The paper's method gives physically consistent but less accurate fields; measurement consistency
+fixes the accuracy, and the physics guidance keeps the equation loss below bicubic. Reproduce with
+`python scripts/reconstruct.py --ckpt runs/km64_cond/ckpt.pt --task 4x --mc 1 --mc-stop 100 [--down avg]`.
 
 ## Repository layout
 

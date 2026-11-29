@@ -8,3 +8,4 @@ original/Diffusion-based-Fluid-Super-resolution/train_ddpm/*.log
 __pycache__/
 *.pyc
 *.egg-info/
+results/
