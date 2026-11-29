@@ -74,7 +74,7 @@ def measurement_consistency(diffusion: Diffusion, obs: Observation, y: torch.Ten
     the grid pattern that the coarse correction leaves behind.
     """
     def post_step(x_next, *, x0_hat, t_next, **_):
-        if t_next < stop_at:
+        if stop_at > 0 and t_next < stop_at:        # (the last step has t_next = -1)
             return x_next
         correction = lam * obs.lift(y - obs.forward(x0_hat))
         return x_next + diffusion.alpha_bar_at(t_next).sqrt() * correction
