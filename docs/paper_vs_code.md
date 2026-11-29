@@ -28,7 +28,7 @@ what our re-implementation (`pidm/`) does. Section, equation and table numbers r
 - **"S" in the Implementation section is the starting noise level, not the number of steps** (our inference):
   the text gives S = 320 for 8×, but Table 3 reaches the Table 1 value (L2 1.30) after 32 steps. Both fit t = 320 sampled with a stride of 10.
   Likewise 4× and 5% use t = 160, 114, 80 for K = 3, i.e. about 16, 11 and 8 steps.
-- **Gaussian smoothing** with σ = 5 is applied to the inputs of the 8× and 1.5625% tasks. Table 2 shows that it is used for the diffusion model too.
+- **Gaussian smoothing** with σ = 5 is applied to the inputs of the 8× and 1.5625% tasks. Table 2 shows that it is used for the diffusion model too. In the code this is `torchvision.transforms.GaussianBlur(kernel_size=k, sigma=k)` with periodic padding, k = 5 or 7 depending on the config: the kernel is truncated to a k × k window, so with σ = k it is close to a k × k box average and much weaker than an untruncated Gaussian with σ = 5 grid points. `shared.operators.truncated_gaussian_smooth` reproduces the code's filter; `gaussian_smooth` is the untruncated one.
 
 ## Results relevant for our plan
 

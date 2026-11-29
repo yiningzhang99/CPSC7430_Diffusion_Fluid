@@ -10,7 +10,10 @@ Lifting operators (observation -> high-res grid, what the diffusion model receiv
     nearest_upsample(y, f)  repeat each coarse value f x f times
     bicubic_upsample(y, f)  periodic bicubic interpolation (baseline)
     nearest_fill(x, mask)   fill unobserved points with the value of the nearest observed point
-    gaussian_smooth(x, s)   periodic Gaussian smoothing (paper uses it on the 8x and 1.5625% inputs)
+    gaussian_smooth(x, s)   periodic Gaussian smoothing, untruncated (what the paper's text describes)
+    truncated_gaussian_smooth(x, k)
+                            k x k Gaussian blur with sigma = k (what the authors' code applies
+                            to the 8x and 1.5625% inputs; see docs/paper_vs_code.md)
 
 All functions act on the last two axes and accept any leading batch / channel axes.
 The domain is periodic, so every operator wraps around the boundary.
@@ -108,3 +111,22 @@ def gaussian_smooth(x: np.ndarray, sigma: float) -> np.ndarray:
     k = np.fft.fftfreq(n)                                # cycles per grid point
     g = np.exp(-2.0 * (np.pi * sigma) ** 2 * (k[:, None] ** 2 + k[None, :] ** 2))
     return np.real(np.fft.ifft2(np.fft.fft2(x) * g))
+
+
+def truncated_gaussian_smooth(x: np.ndarray, size: int, sigma: float = None) -> np.ndarray:
+    """Periodic Gaussian blur truncated to a size x size window (size odd), sigma defaults to size.
+
+    This is the filter the authors' code applies to the 8x / 1.5625% inputs:
+    torchvision GaussianBlur(kernel_size=size, sigma=size) after circular padding. The 1D weights
+    exp(-d^2 / (2 sigma^2)), d = -(size-1)/2 .. (size-1)/2, are normalized and applied along each axis.
+    """
+    if size % 2 == 0:
+        raise ValueError("size must be odd")
+    sigma = float(size) if sigma is None else sigma
+    d = np.arange(size) - (size - 1) // 2
+    w = np.exp(-d ** 2 / (2.0 * sigma ** 2))
+    w /= w.sum()
+    x = np.asarray(x, dtype=np.float64)
+    for axis in (-1, -2):
+        x = sum(wi * np.roll(x, -di, axis=axis) for wi, di in zip(w, d))
+    return x

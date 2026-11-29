@@ -107,6 +107,28 @@ def test_gaussian_smooth_keeps_mean_and_damps_noise():
     assert s.std() < 0.3 * x.std()
 
 
+def test_truncated_gaussian_matches_explicit_convolution():
+    x = np.random.default_rng(4).normal(size=(16, 16))
+    s = operators.truncated_gaussian_smooth(x, 5)
+    d = np.arange(-2, 3)
+    w = np.exp(-d ** 2 / 50.0)
+    w2 = np.outer(w, w) / w.sum() ** 2
+    i, j = 0, 15                                          # a corner point: neighbours wrap around
+    expected = sum(w2[a, b] * x[(i + da) % 16, (j + db) % 16]
+                   for a, da in enumerate(d) for b, db in enumerate(d))
+    assert abs(s[i, j] - expected) < 1e-12
+
+
+def test_truncated_gaussian_matches_authors_torchvision_call():
+    torch = pytest.importorskip("torch")
+    transforms = pytest.importorskip("torchvision.transforms")
+    x = np.random.default_rng(5).normal(size=(2, 3, 32, 32)).astype(np.float32)
+    k, p = 7, 3
+    padded = torch.nn.functional.pad(torch.from_numpy(x), (p, p, p, p), mode="circular")
+    ref = transforms.GaussianBlur(kernel_size=k, sigma=k)(padded)[..., p:-p, p:-p].numpy()
+    np.testing.assert_allclose(operators.truncated_gaussian_smooth(x, k), ref, atol=1e-5)
+
+
 # ----------------------------------------------------------------------------- metrics
 
 
