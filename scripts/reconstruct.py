@@ -1,16 +1,20 @@
 """Turn low-resolution flow fields back into high-resolution ones with a diffusion model (paper Table 1).
 
-Example (the paper's 8x task, using the authors' trained network):
+Examples:
+    # the paper's 8x task (256 -> 32 -> 256) with the authors' trained network
     python scripts/reconstruct.py --task 8x --t0 320 --steps 32 --smooth 5 --n-windows 40
+    # 4x task (64 -> 16 -> 64) with our own model trained by scripts/train.py
+    python scripts/reconstruct.py --ckpt runs/km64_cond/ckpt.pt --task 4x
 
-What happens, step by step (the file doing the work is in brackets):
+Whole process, step by step (the file doing the work is in brackets):
 
  1. LOAD DATA                                                             [shared/data.py]
-    Read the 256x256 vorticity simulations. Keep the last 4 of 40 simulations for testing.
+    Read the vorticity simulations (256x256, or 64x64 for our own models). Keep the last 4 of 40
+    simulations for testing.
     One sample = 3 consecutive snapshots (the PDE needs a time derivative).
 
  2. MAKE THE LOW-RESOLUTION INPUT                                         [shared/operators.py]
-    Keep every 8th grid point (or average 8x8 blocks), then blow it back up to 256x256 by
+    Keep every 8th grid point (or average 8x8 blocks), then blow it back up to full size by
     repeating each value. Also compute plain bicubic interpolation as the baseline to beat.
 
  3. SCALE TO THE NETWORK'S RANGE                                          [pidm/data.py]
@@ -58,6 +62,7 @@ import torch  # noqa: E402
 from pidm import guidance, sampling  # noqa: E402
 from pidm.data import Normalizer  # noqa: E402
 from pidm.diffusion import Diffusion  # noqa: E402
+from pidm.train import load_trained_model  # noqa: E402
 from pidm.unet import load_authors_checkpoint  # noqa: E402
 from shared import data, metrics, operators  # noqa: E402
 
@@ -67,10 +72,13 @@ WEIGHTS = ROOT / "original" / "Diffusion-based-Fluid-Super-resolution" / "pretra
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--data", default=str(ROOT / "data" / "kf_2d_re1000_256_40seed.npy"))
+    p.add_argument("--ckpt", default=None,
+                   help="our own checkpoint from scripts/train.py (e.g. runs/km64_cond/ckpt.pt). "
+                        "Replaces --model; data, resolution and normalization come from its config")
+    p.add_argument("--data", default=None, help="trajectories .npy (default: 256 data, or the checkpoint's data)")
     p.add_argument("--task", choices=["4x", "8x"], default="8x")
     p.add_argument("--model", choices=["conditional", "unconditional"], default="conditional",
-                   help="the paper uses the conditional (learned-guidance) model for Table 1")
+                   help="which of the authors' networks to use; the paper uses the conditional one for Table 1")
     p.add_argument("--guidance", choices=["authors", "learned", "none", "x0"], default="authors",
                    help="authors: learned guidance + Eq. 9 step with lambda=1 (their code); "
                         "learned: condition only; none: no physics; x0: learned + gradient step on x0_hat")
@@ -102,16 +110,31 @@ def summarize(name, pred, truth):
 def main():
     a = parse_args()
     f = {"4x": 4, "8x": 8}[a.task]
-    out = Path(a.out or ROOT / "results" / f"recons256_{a.task}_{a.model}_{a.guidance}_t{a.t0}_s{a.steps}_k{a.outer}")
-    out.mkdir(parents=True, exist_ok=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     torch.manual_seed(a.seed)
 
-    traj = data.load_trajectories(a.data)
+    if a.ckpt:      # our own model: it carries its config and normalization
+        model, normalizer, cfg = load_trained_model(a.ckpt, device=device)
+        data_path = Path(a.data or cfg.data.path)
+        conditional, model_name = cfg.model.conditional, Path(a.ckpt).parent.name
+    else:           # the authors' 256x256 network
+        ckpt = WEIGHTS / ("conditional_ckpt_new.pth" if a.model == "conditional" else "baseline_ckpt.pth")
+        model = load_authors_checkpoint(str(ckpt), conditional=a.model == "conditional").to(device).eval()
+        data_path = Path(a.data or ROOT / "data" / "kf_2d_re1000_256_40seed.npy")
+        conditional, model_name, normalizer = a.model == "conditional", a.model, None
+    if not data_path.is_absolute():
+        data_path = ROOT / data_path
+
+    traj = data.load_trajectories(str(data_path))
     train, test = data.split(traj)
-    normalizer = Normalizer.from_trajectories(train, frame_stride=8)
+    if normalizer is None:
+        normalizer = Normalizer.from_trajectories(train, frame_stride=8)
     idx = np.linspace(0, data.num_windows(test) - 1, a.n_windows).astype(int)
-    truth = data.windows(test, idx).astype(np.float64)                  # (N, 3, 256, 256)
+    truth = data.windows(test, idx).astype(np.float64)                  # (N, 3, n, n)
+    res = truth.shape[-1]
+    out = Path(a.out or ROOT / "results" /
+               f"recons{res}_{a.task}_{model_name}_{a.guidance}_t{a.t0}_s{a.steps}_k{a.outer}")
+    out.mkdir(parents=True, exist_ok=True)
 
     low = operators.subsample(truth, f) if a.down == "subsample" else operators.avg_pool(truth, f)
     lifted = operators.nearest_upsample(low, f)
@@ -119,12 +142,10 @@ def main():
         lifted = operators.truncated_gaussian_smooth(lifted, a.smooth)
     bicubic = operators.bicubic_upsample(low, f)
 
-    ckpt = WEIGHTS / ("conditional_ckpt_new.pth" if a.model == "conditional" else "baseline_ckpt.pth")
-    model = load_authors_checkpoint(str(ckpt), conditional=a.model == "conditional").to(device).eval()
     diffusion = Diffusion(device=device)
     cond = guidance.PhysicsGradient(normalizer, batch_scale=a.batch_scale)
 
-    if a.model == "unconditional" or a.guidance == "none":
+    if not conditional or a.guidance == "none":
         predict = sampling.model_eps(model)          # a conditional model without c = its unconditional mode
     else:
         predict = guidance.cfg_eps(model, cond, w=a.cfg_w)
