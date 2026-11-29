@@ -1,0 +1,10 @@
+# Unconditional diffusion model on the 64x64 data (4x4 average of the 256x256 simulations).
+# Everything not listed uses the defaults in pidm/config.py.
+data:
+  path: data/kf_2d_re1000_64_40seed.npy
+model:
+  resolution: 64
+  conditional: false
+train:
+  out_dir: runs/km64_uncond
+  n_steps: 20000

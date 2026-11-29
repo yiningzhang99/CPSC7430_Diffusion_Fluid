@@ -1,0 +1,12 @@
+# Physics-conditioned diffusion model (learned guidance, paper Eq. 6) on the 64x64 data.
+# The UNet also receives the gradient of the PDE residual of its noisy input;
+# for 10% of the batches the condition is dropped so the model can be used with and without it.
+data:
+  path: data/kf_2d_re1000_64_40seed.npy
+model:
+  resolution: 64
+  conditional: true
+train:
+  out_dir: runs/km64_cond
+  n_steps: 20000
+  p_uncond: 0.1

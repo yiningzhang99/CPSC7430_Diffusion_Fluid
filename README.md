@@ -12,7 +12,8 @@ fluid equation (Navier–Stokes) can steer the result toward physically consiste
 > **Status (work in progress).**
 > - Done: running the authors' code ([`original/`](original/README.md)). Our model, sampler and
 >   physics guidance in `pidm/` load the authors' trained weights and give the same results as their code.
-> - Next: training our own models, the measurement-consistency improvement, and the notebooks.
+> - Training code done; our own 64×64 models are being trained.
+> - Next: the measurement-consistency improvement and the notebooks.
 
 ## How it works
 
@@ -20,7 +21,7 @@ Notation: `a_t` is the noise schedule (`alpha_bar_t`, going from 1 at step 0 to 
 1000), `eps` is Gaussian noise. The residual `r` measures how much a field violates the vorticity
 equation `dw/dt + u·grad(w) = lap(w)/Re + forcing`.
 
-**Training** (learn to remove noise; `pidm/diffusion.py`, training loop being written):
+**Training** (learn to remove noise; `scripts/train.py` → `pidm/train.py`):
 
 ```
 high-res sample (3 consecutive snapshots)
@@ -90,7 +91,7 @@ weights work unchanged. Our tests confirm that we get the same outputs as their 
 | [`original/`](original/README.md) | The authors' code with minimal fixes, plus our phase-1 log and results (PyTorch 1.7) |
 | `pidm/` | Our re-implementation (PyTorch 2.x) |
 | `shared/` | Used by both sides for fair comparison: data, downsampling, metrics, a NumPy reference residual |
-| `scripts/` | Command-line entry points |
+| `scripts/`, `configs/` | Command-line entry points and their settings |
 | `tests/` | `pytest` tests |
 | `docs/` | Notes, e.g. [paper vs. code](docs/paper_vs_code.md) |
 
@@ -100,6 +101,7 @@ weights work unchanged. Our tests confirm that we get the same outputs as their 
 conda env create -f environment.yml && conda activate pidm2 && pip install -e .
 pytest                                                   # run all tests
 python scripts/reconstruct.py --task 8x --n-windows 40   # 8x super-resolution with the authors' weights
+python scripts/train.py configs/km64_uncond.yml          # train our own 64x64 model (~1.5 h on an RTX 2060)
 ```
 
 Data goes into `data/` (not in git):
