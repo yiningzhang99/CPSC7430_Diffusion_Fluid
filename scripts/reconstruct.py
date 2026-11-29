@@ -10,6 +10,31 @@ and saves them to <out>/metrics.json together with a comparison figure.
 Low-fidelity input: keep every f-th grid point of the 256x256 truth ("uniform downsampling",
 or --down avg for f x f average pooling), lift back by nearest-neighbour repetition, optionally
 blur with the authors' k x k Gaussian.
+
+Flow (file that implements each step on the right):
+
+    data/kf_2d_re1000_256_40seed.npy
+        |  split 36 train / 4 test trajectories, cut 3-frame windows       shared/data.py
+        v
+    truth windows (N, 3, 256, 256) --------------------------------------------+
+        |  subsample / avg_pool by f, nearest_upsample, optional blur          |  shared/operators.py
+        v                                                                      |
+    low-fidelity guide ---> bicubic baseline                                   |
+        |  normalize with train mean/std                                       |  pidm/data.py
+        v                                                                      |
+    +-- Algorithm 2 (repeat K times) ------------------------------------+     |  pidm/sampling.py
+    |  add noise up to t0                     q_sample                   |     |  pidm/diffusion.py
+    |  for t = t0 ... 0 (DDIM):                                          |     |
+    |     c   = residual gradient of x_t      PhysicsGradient            |     |  pidm/guidance.py, pidm/physics.py
+    |     eps = UNet(x_t, t, c)               cfg_eps                    |     |  pidm/unet.py (authors' weights)
+    |     x   = DDIM step(x_t, eps)                                      |     |
+    |     x   = x - lam * c                   residual_descent (Eq. 9)   |     |
+    +--------------------------------------------------------------------+     |
+        |  denormalize                                                         |
+        v                                                                      v
+    reconstruction ------------> L2 (Eq. 11), equation loss (Eq. 12) <---- truth   shared/metrics.py
+        v
+    <out>/metrics.json, comparison.png
 """
 from __future__ import annotations
 

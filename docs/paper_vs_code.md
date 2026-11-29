@@ -55,7 +55,7 @@ The equation loss of the ground truth on these windows is 0.77.
 
 - **The paper's bicubic numbers match point-subsampled inputs, and its diffusion numbers match average-pooled inputs.**
 - **With the same input for both methods, diffusion is not better than bicubic in L2.** It is about the same with point sampling and slightly worse with average pooling. Diffusion's clear gain is the equation loss, which ends up close to (in fact below) the ground truth.
-- **The official 8× input file could not be inspected** (`kmflow_sampled_data_irregnew.npz`; figshare blocks command-line downloads). The mismatch is therefore our hypothesis, not a confirmed fact.
+- **The official input file does not settle this.** `kmflow_sampled_data_irregnew.npz` (downloaded from figshare in a browser) contains only the 1.5625% sparse task: `idx_lst` has 1024 random grid points per trajectory, the same for all frames, and `u3232` is the truth at those points filled by nearest neighbour. 97% of its pixels agree with `shared.operators.nearest_fill`; the remaining 3% are probably due to how ties are broken. The inputs of the uniform 4× and 8× tasks were not released, so the input mismatch above remains our hypothesis.
 
 ## Metrics
 
