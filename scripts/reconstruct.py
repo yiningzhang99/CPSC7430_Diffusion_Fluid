@@ -1,40 +1,46 @@
-"""Super-resolution of Kolmogorov-flow test windows with our sampler (pidm/), as in paper Table 1.
+"""Turn low-resolution flow fields back into high-resolution ones with a diffusion model (paper Table 1).
 
-Example (paper 8x setting with the authors' conditional checkpoint):
+Example (the paper's 8x task, using the authors' trained network):
     python scripts/reconstruct.py --task 8x --t0 320 --steps 32 --smooth 5 --n-windows 40
 
-For every run it reports, on the same test windows, the L2 error (Eq. 11) and the equation loss
-(Eq. 12) of the ground truth, the lifted input, bicubic interpolation and the diffusion output,
-and saves them to <out>/metrics.json together with a comparison figure.
+What happens, step by step (the file doing the work is in brackets):
 
-Low-fidelity input: keep every f-th grid point of the 256x256 truth ("uniform downsampling",
-or --down avg for f x f average pooling), lift back by nearest-neighbour repetition, optionally
-blur with the authors' k x k Gaussian.
+ 1. LOAD DATA                                                             [shared/data.py]
+    Read the 256x256 vorticity simulations. Keep the last 4 of 40 simulations for testing.
+    One sample = 3 consecutive snapshots (the PDE needs a time derivative).
 
-Flow (file that implements each step on the right):
+ 2. MAKE THE LOW-RESOLUTION INPUT                                         [shared/operators.py]
+    Keep every 8th grid point (or average 8x8 blocks), then blow it back up to 256x256 by
+    repeating each value. Also compute plain bicubic interpolation as the baseline to beat.
 
-    data/kf_2d_re1000_256_40seed.npy
-        |  split 36 train / 4 test trajectories, cut 3-frame windows       shared/data.py
-        v
-    truth windows (N, 3, 256, 256) --------------------------------------------+
-        |  subsample / avg_pool by f, nearest_upsample, optional blur          |  shared/operators.py
-        v                                                                      |
-    low-fidelity guide ---> bicubic baseline                                   |
-        |  normalize with train mean/std                                       |  pidm/data.py
-        v                                                                      |
-    +-- Algorithm 2 (repeat K times) ------------------------------------+     |  pidm/sampling.py
-    |  add noise up to t0                     q_sample                   |     |  pidm/diffusion.py
-    |  for t = t0 ... 0 (DDIM):                                          |     |
-    |     c   = residual gradient of x_t      PhysicsGradient            |     |  pidm/guidance.py, pidm/physics.py
-    |     eps = UNet(x_t, t, c)               cfg_eps                    |     |  pidm/unet.py (authors' weights)
-    |     x   = DDIM step(x_t, eps)                                      |     |
-    |     x   = x - lam * c                   residual_descent (Eq. 9)   |     |
-    +--------------------------------------------------------------------+     |
-        |  denormalize                                                         |
-        v                                                                      v
-    reconstruction ------------> L2 (Eq. 11), equation loss (Eq. 12) <---- truth   shared/metrics.py
-        v
-    <out>/metrics.json, comparison.png
+ 3. SCALE TO THE NETWORK'S RANGE                                          [pidm/data.py]
+    x = (w - mean) / std, with mean and std of the training data.
+
+ 4. ADD NOISE (partially)                                                 [pidm/diffusion.py]
+    Pretend the blurry input is a clean image and add Gaussian noise up to step t0 (e.g. 320 of 1000):
+        x_t0 = sqrt(a_t0) * x_input + sqrt(1 - a_t0) * noise          a_t = alpha_bar_t (noise schedule)
+    Small details are drowned in noise, large structures survive.
+
+ 5. REMOVE THE NOISE, ONE STEP AT A TIME (DDIM sampling)                  [pidm/sampling.py]
+    For t = t0, t0-10, ..., 0:
+      a) PHYSICS RESIDUAL: how badly x_t breaks the vorticity equation,   [pidm/physics.py]
+         r = dw/dt + u.grad(w) - lap(w)/Re - forcing
+      b) GRADIENT of mean(r^2) w.r.t. x_t: the direction that breaks the  [pidm/guidance.py]
+         physics most. It is the condition c.
+      c) PREDICT THE NOISE with the UNet, which also sees c:               [pidm/unet.py]
+         eps = UNet(x_t, t, c)
+      d) DENOISE: estimate the clean field, then step to the next, less noisy level:
+         x0_hat = (x_t - sqrt(1 - a_t) * eps) / sqrt(a_t)
+         x_next = sqrt(a_next) * x0_hat + sqrt(1 - a_next) * eps
+      e) PHYSICS CORRECTION: x_next = x_next - lam * c (move against the gradient, paper Eq. 9)
+    Optionally repeat steps 4-5 K times, feeding the output back in (paper Algorithm 2).
+
+ 6. SCALE BACK AND SCORE                                                  [shared/metrics.py]
+    w = x * std + mean. Compare with the true field:
+      L2 error      = root-mean-square difference per snapshot (paper Eq. 11; lower is better)
+      equation loss = mean r^2 / mean w^2 (paper Eq. 12). The true field itself is not 0, so it
+                      is printed too as the reference.
+    Results go to <out>/metrics.json and <out>/comparison.png.
 """
 from __future__ import annotations
 
