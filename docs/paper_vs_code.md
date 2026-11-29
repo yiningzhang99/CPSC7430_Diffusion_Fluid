@@ -37,6 +37,26 @@ what our re-implementation (`pidm/`) does. Section, equation and table numbers r
   It only lowers the equation loss. Improving pointwise accuracy therefore needs something else, e.g. measurement consistency.
 - The authors name the lack of an L_p reconstruction term as the main limitation (Conclusion).
 
+### Our reproduction of Table 1 (authors' conditional checkpoint, our sampler, 40 evenly spaced test windows)
+
+Command: `python scripts/reconstruct.py --task 8x` (t0 = 320, 32 steps) or `--task 4x --t0 160 --steps 16 --outer 3`, plus `--down`.
+First, a check: on test window 0, with the settings of our phase-1 run, our sampler gives L2 1.89–1.91 (3 seeds) and the authors' code gives 1.900. The implementation therefore matches theirs.
+
+| Task / low-res input | Bicubic L2 / eq. loss | Diffusion L2 / eq. loss |
+|---|---|---|
+| Paper, 4× | 1.3355 / 10.66 | 0.5622 / 0.2178 |
+| 4×, every 4th point | **1.3444** / 9.03 | 1.3220 / 0.272 |
+| 4×, 4 × 4 average | 0.5164 / 3.05 | **0.5704 / 0.189** |
+| Paper, 8× | 2.5179 / 20.0 | 1.3035 / 0.2039 |
+| 8×, every 8th point (+ 5 × 5 blur) | **2.5421** / 13.9 | 2.4467 / 0.225 |
+| 8×, 8 × 8 average | 1.1372 / 2.51 | **1.2882 / 0.188** |
+
+The equation loss of the ground truth on these windows is 0.77.
+
+- **The paper's bicubic numbers match point-subsampled inputs, and its diffusion numbers match average-pooled inputs.**
+- **With the same input for both methods, diffusion is not better than bicubic in L2.** It is about the same with point sampling and slightly worse with average pooling. Diffusion's clear gain is the equation loss, which ends up close to (in fact below) the ground truth.
+- **The official 8× input file could not be inspected** (`kmflow_sampled_data_irregnew.npz`; figshare blocks command-line downloads). The mismatch is therefore our hypothesis, not a confirmed fact.
+
 ## Metrics
 
 - L2 (Eq. 11) is the per-sample RMSE over grid points.
