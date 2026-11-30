@@ -19,10 +19,8 @@ import os
 import time
 from pathlib import Path
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+from matplotlib.figure import Figure  # noqa: E402  (no pyplot: importing this module must not change the backend)
 import torch  # noqa: E402
 import yaml  # noqa: E402
 from torch.utils.data import DataLoader  # noqa: E402
@@ -83,14 +81,14 @@ def save_samples(model, diffusion, normalizer, path, n=4, n_steps=50, seed=0):
                         device=device, generator=g)
     w = normalizer.denormalize(x.double().cpu().numpy())
     eq = metrics.equation_loss(w, w).mean()
-    fig, ax = plt.subplots(1, n, figsize=(3 * n, 3.2))
+    fig = Figure(figsize=(3 * n, 3.2))
+    ax = fig.subplots(1, n)
     for i in range(n):
         ax[i].imshow(w[i, 1].T, origin="lower", cmap="twilight")
         ax[i].axis("off")
     fig.suptitle(f"{path.stem}   equation loss {eq:.2f}")
     fig.tight_layout()
     fig.savefig(path, dpi=100)
-    plt.close(fig)
     return eq
 
 

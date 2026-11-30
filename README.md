@@ -14,7 +14,8 @@ fluid equation (Navier–Stokes) can steer the result toward physically consiste
 >   physics guidance in `pidm/` load the authors' trained weights and give the same results as their code.
 > - Our own 64×64 models are trained (about 1.5 h each on a laptop GPU) and reconstruct well.
 > - Measurement consistency (our improvement B) makes diffusion beat bicubic in L2.
-> - Next: the notebooks.
+> - Three tutorial notebooks walk through the whole method ([`notebooks/`](notebooks/)).
+> - Next: polishing, and experiments at 256×256 with the authors' weights.
 
 ## How it works
 
@@ -105,6 +106,7 @@ fixes the accuracy, and the physics guidance keeps the equation loss below bicub
 | [`original/`](original/README.md) | The authors' code with minimal fixes, plus our phase-1 log and results (PyTorch 1.7) |
 | `pidm/` | Our re-implementation (PyTorch 2.x) |
 | `shared/` | Used by both sides for fair comparison: data, downsampling, metrics, a NumPy reference residual |
+| [`notebooks/`](notebooks/) | Guided tutorials, best read in order (outputs included, so they can be read on GitHub):<br>[01 data, physics and noise](notebooks/01_data_and_diffusion.ipynb) · [02 training the diffusion model](notebooks/02_train_diffusion.ipynb) · [03 reconstruction](notebooks/03_reconstruction.ipynb) |
 | `scripts/`, `configs/` | Command-line entry points and their settings |
 | `tests/` | `pytest` tests |
 | `docs/` | Notes, e.g. [paper vs. code](docs/paper_vs_code.md) |
@@ -116,6 +118,7 @@ conda env create -f environment.yml && conda activate pidm2 && pip install -e .
 pytest                                                   # run all tests
 python scripts/reconstruct.py --task 8x --n-windows 40   # 8x super-resolution with the authors' weights
 python scripts/train.py configs/km64_uncond.yml          # train our own 64x64 model (~1.5 h on an RTX 2060)
+jupyter lab notebooks/                                   # the tutorials (02 and 03 need the trained models in runs/)
 ```
 
 Data goes into `data/` (not in git):
